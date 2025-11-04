@@ -1,16 +1,17 @@
 # Face Restoration Inference
 
 ## 项目简介
-本项目提供一个面向人脸修复任务的推理脚手架，目标是模拟 FaceFusion 等项目在图像推理阶段的核心流程。仓库当前聚焦于数据结构、基础人脸检测与分析逻辑，以及推理模型管理器的骨架代码，方便团队后续接入具体的修复/增强模型。
+本项目提供一个面向人脸修复任务的推理脚手架，目标是模拟 FaceFusion 等项目在图像推理阶段的核心流程。仓库当前聚焦于数据结构、基础人脸检测与分析逻辑，以及推理模型管理器与基础增强模型，实现了完整的帧入栈→选脸→增强→合成的示例流程，方便团队后续接入更高质量的修复/增强模型。
 
 ## 功能模块
 - **核心类型（`facerestoration/core/types.py`）**：封装 `VisionFrame`、`Face`、`BoundingBox` 等数据结构，统一图像帧与人脸标注的表示形式。
 - **人脸检测（`facerestoration/face_detection/detector.py`）**：基于 MediaPipe 的人脸检测器，完成检测框、置信度以及五点关键点的提取。
 - **人脸分析（`facerestoration/face_analysis/`）**：提供检测结果到 `Face` 对象的转换与简单匹配逻辑，可在目标帧与参考帧之间对齐对应人脸。
-- **推理模型管理（`facerestoration/inference/manager.py`）**：定义模型注册与获取的接口，为接入“人脸增强”“整帧增强”等模型做准备（模型类需在后续 `processors` 模块中落地）。
+- **推理模型管理（`facerestoration/inference/manager.py`）**：定义模型注册与获取的接口，负责按命名空间懒加载增强模型。
 - **图像工具（`facerestoration/utils/image.py`）**：涵盖 ROI 提取/粘贴、羽化蒙版、色彩空间转换等基础图像处理函数。
+- **增强模块（`facerestoration/processors/modules/`）**：提供 FaceFusion 风格的人脸增强与整帧增强入口，内置 `SimpleFaceEnhancerModel`/`SimpleFrameEnhancerModel` 作为占位实现。
 
-> 📝 当前仓库尚未包含 `FaceRestorationPipeline` 及具体的增强模型实现，`InferenceManager` 中引用的 `processors.modules` 目录亦需按业务需求自行补全。
+> 📝 内置增强模型为占位实现，主要用于演示流程；如需实际部署，请替换为符合业务的推理模型（如 GFPGAN、Real-ESRGAN 等）。
 
 ## 目录结构
 ```
@@ -31,6 +32,12 @@ FaceRestorationInference/
     │   └── detector.py
     ├── inference/
     │   └── manager.py
+    ├── processors/
+    │   ├── __init__.py
+    │   └── modules/
+    │       ├── __init__.py
+    │       ├── face_enhancer.py
+    │       └── frame_enhancer.py
     └── utils/
         ├── __init__.py
         └── image.py
@@ -66,7 +73,7 @@ FaceRestorationInference/
    ```bash
    pip install -r requirements.txt
    ```
-4. 根据业务需求补全 `processors` 模块及 `FaceRestorationPipeline` 逻辑，确保 `InferenceManager` 中注册的模型可用。
+4. 根据业务需求替换默认的增强模型实现（例如接入 GFPGAN/Real-ESRGAN），确保 `InferenceManager` 中注册的模型可用并可选支持 GPU。
 
 ## 快速上手示例
 以下示例演示如何加载图像、检测人脸并构造人脸对象，便于后续接入自定义的人脸增强模型：
@@ -91,12 +98,11 @@ for face in faces:
 ```
 
 ## 开发建议
-- **补全管线**：建议实现 `FaceRestorationPipeline`，集中编排检测、选脸、模型推理与结果合成，以便外部调用。
-- **模型集成**：将具体的修复模型封装在 `processors/modules/` 下，并实现 `run` 方法以满足 `InferenceModel` 接口。
+- **替换增强模型**：将业务所需的修复模型封装在 `processors/modules/` 下，并实现 `run` 方法以满足 `InferenceModel` 接口。
 - **单元测试**：为关键函数（例如 `detect_faces`、`paste_roi`）编写测试用例，确保在不同图像尺寸与色彩空间下稳定运行。
 
 ## 常见问题
 - **MediaPipe 安装缓慢或失败**：可尝试升级 `pip` 或使用国内镜像源；若需 GPU 支持，需另行安装对应版本的依赖。
-- **导入 `FaceRestorationPipeline` 失败**：仓库中未提供该类，请按照项目需求自行实现，并在 `facerestoration/__init__.py` 中正确导出。
+- **增强效果一般**：默认的 `SimpleFaceEnhancerModel` 使用双边滤波对结果进行平滑，主要用于流程演示，可根据需求替换为更强的模型。
 
 如在集成或扩展过程中遇到问题，欢迎通过 Issue/PR 反馈改进建议。
